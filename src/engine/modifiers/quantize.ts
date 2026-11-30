@@ -8,6 +8,12 @@ import { createPatternWithBounds, calculateDuration } from '@/engine/pattern';
  */
 export function quantize(pattern: Pattern, gridSize: Fraction | number): Pattern {
   const grid = gridSize instanceof Fraction ? gridSize : new Fraction(gridSize);
+  if (grid.compare(0) <= 0) {
+    return createPatternWithBounds(
+      pattern.notes,
+      pattern.duration ?? calculateDuration(pattern.notes)
+    );
+  }
   const newNotes: Array<[Fraction, Note]> = pattern.notes.map(([startTime, note]) => {
     // Round to nearest grid position
     const gridPos = startTime.div(grid).round();
