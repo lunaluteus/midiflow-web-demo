@@ -114,11 +114,17 @@ export const usePatternFlowStore = create<PatternFlowState>()(
     },
 
     onConnect: (connection) => {
-      // Invalidate cache BEFORE state update
-      if (connection.target) {
-        const currentState = usePatternFlowStore.getState();
-        graphEvaluator.invalidateNode({ nodes: currentState.nodes, edges: currentState.edges }, connection.target);
+      if (!connection.source || !connection.target) return;
+      if (connection.source === connection.target) return;
+
+      const currentState = usePatternFlowStore.getState();
+      const nextEdges = addEdge(connection, currentState.edges);
+      if (graphEvaluator.detectCycles({ nodes: currentState.nodes, edges: nextEdges }) !== null) {
+        return;
       }
+
+      // Invalidate cache BEFORE state update
+      graphEvaluator.invalidateNode({ nodes: currentState.nodes, edges: currentState.edges }, connection.target);
       
       set((state) => {
         state.edges = addEdge(connection, state.edges);
@@ -132,6 +138,9 @@ export const usePatternFlowStore = create<PatternFlowState>()(
     },
 
     deleteNode: (nodeId) => {
+      const currentState = usePatternFlowStore.getState();
+      graphEvaluator.invalidateNode({ nodes: currentState.nodes, edges: currentState.edges }, nodeId);
+
       set((state) => {
         state.nodes = state.nodes.filter((n: Node<PatternFlowNodeData>) => n.id !== nodeId);
         state.edges = state.edges.filter((e: Edge) => e.source !== nodeId && e.target !== nodeId);
@@ -168,6 +177,9 @@ export const usePatternFlowStore = create<PatternFlowState>()(
         });
       });
     },
-    reset: () => set(initialState),
+    reset: () => {
+      graphEvaluator.clearCache();
+      set(initialState);
+    },
   }))
 );

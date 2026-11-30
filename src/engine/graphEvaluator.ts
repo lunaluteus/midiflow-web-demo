@@ -12,6 +12,7 @@ import { getModifier } from '@/engine/modifiers';
  */
 export class GraphEvaluator {
   private cache: Map<string, Pattern | null> = new Map();
+  private evaluating: Set<string> = new Set();
 
   /**
    * Evaluate a specific node in the graph
@@ -25,13 +26,22 @@ export class GraphEvaluator {
       return this.cache.get(nodeId)!;
     }
 
-    // Evaluate node
-    const pattern = this.evaluateNode(graph, node);
-    
-    // Store in cache
-    this.cache.set(nodeId, pattern);
+    // Guard against cyclic graphs
+    if (this.evaluating.has(nodeId)) {
+      return null;
+    }
 
-    return pattern;
+    this.evaluating.add(nodeId);
+    try {
+      const pattern = this.evaluateNode(graph, node);
+
+      // Store in cache
+      this.cache.set(nodeId, pattern);
+
+      return pattern;
+    } finally {
+      this.evaluating.delete(nodeId);
+    }
   }
 
   /**
