@@ -24,8 +24,8 @@ export async function importMIDI(file: File): Promise<{
   const patterns = midi.tracks.map((track) => {
     let pattern = createPattern();
     
-    // Track note on/off events to compute durations
-    const noteOnEvents = new Map<number, { tick: number; velocity: number }>();
+    // Track note on/off events per channel and pitch (FIFO) to compute durations
+    const noteOnEvents = new Map<string, Array<{ tick: number; velocity: number }>>();
     let currentTick = 0;
 
     for (const event of track) {
@@ -34,10 +34,18 @@ export async function importMIDI(file: File): Promise<{
       if (event.type === 'channel') {
         if (event.subtype === 'noteOn' && event.velocity > 0) {
           // Store note on event
-          noteOnEvents.set(event.noteNumber, { tick: currentTick, velocity: event.velocity });
+          const key = `${event.channel}:${event.noteNumber}`;
+          const queue = noteOnEvents.get(key);
+          if (queue) {
+            queue.push({ tick: currentTick, velocity: event.velocity });
+          } else {
+            noteOnEvents.set(key, [{ tick: currentTick, velocity: event.velocity }]);
+          }
         } else if (event.subtype === 'noteOff' || (event.subtype === 'noteOn' && event.velocity === 0)) {
-          // Find corresponding note on
-          const noteOn = noteOnEvents.get(event.noteNumber);
+          // Find corresponding note on (FIFO)
+          const key = `${event.channel}:${event.noteNumber}`;
+          const queue = noteOnEvents.get(key);
+          const noteOn = queue?.shift();
           if (noteOn) {
             // Calculate duration in ticks
             const durationTicks = currentTick - noteOn.tick;
@@ -54,7 +62,9 @@ export async function importMIDI(file: File): Promise<{
             );
             pattern = addNote(pattern, timeInWholeNotes, noteObj);
             
-            noteOnEvents.delete(event.noteNumber);
+            if (queue && queue.length === 0) {
+              noteOnEvents.delete(key);
+            }
           }
         }
       }
@@ -167,8 +177,13 @@ export function exportMIDI(
     }
   }
 
-  // Sort all events by tick
-  allEvents.sort((a, b) => a.tick - b.tick);
+  // Sort all events by tick, with noteOff before noteOn at equal ticks
+  allEvents.sort((a, b) => {
+    const tickDiff = a.tick - b.tick;
+    if (tickDiff !== 0) return tickDiff;
+    if (a.event.subtype === b.event.subtype) return 0;
+    return a.event.subtype === 'noteOff' ? -1 : 1;
+  });
   
   // Calculate delta times and add to track
   let lastTick = 0;
