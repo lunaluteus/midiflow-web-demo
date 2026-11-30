@@ -14,11 +14,12 @@ export function view(
 ): Pattern {
   const start = startTime instanceof Fraction ? startTime : new Fraction(startTime);
   const patternDuration = pattern.duration ?? calculateDuration(pattern.notes);
-  const end = endTime
-    ? endTime instanceof Fraction
-      ? endTime
-      : new Fraction(endTime)
-    : patternDuration;
+  const end =
+    endTime !== null && endTime !== undefined
+      ? endTime instanceof Fraction
+        ? endTime
+        : new Fraction(endTime)
+      : patternDuration;
   
   const newNotes: Array<[Fraction, Note]> = pattern.notes.map(([time, note]) => [
     time.sub(start),

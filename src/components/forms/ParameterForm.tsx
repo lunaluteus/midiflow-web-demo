@@ -42,7 +42,7 @@ export const ParameterForm = forwardRef<ParameterFormHandle, ParameterFormProps>
     for (const [key, def] of Object.entries(parameters)) {
       const value = values[key];
       if (def.type === 'fraction') {
-        stringValues[key] = value?.toFraction?.() || String(value);
+        stringValues[key] = value == null ? '' : (value.toFraction?.() ?? String(value));
       } else if (def.type === 'number' || def.type === 'midi-note' || def.type === 'midi-128' || def.type === 'slider') {
         stringValues[key] = String(value);
       } else {
@@ -68,7 +68,12 @@ export const ParameterForm = forwardRef<ParameterFormHandle, ParameterFormProps>
       try {
         switch (def.type) {
           case 'fraction': {
-            validatedValues[key] = new Fraction(rawValue);
+            const trimmed = String(rawValue ?? '').trim();
+            if (trimmed === '' && def.defaultValue === null) {
+              validatedValues[key] = null;
+            } else {
+              validatedValues[key] = new Fraction(trimmed);
+            }
             break;
           }
           case 'number':
