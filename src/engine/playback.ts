@@ -201,8 +201,9 @@ export class MIDIPlayback {
   pause(): void {
     if (this.state !== PlaybackState.PLAYING) return;
 
+    this.pausedAtMs = this.getCurrentTime();
+    this.currentTimeMs = this.pausedAtMs;
     this.state = PlaybackState.PAUSED;
-    this.pausedAtMs = this.currentTimeMs;
 
     if (this.schedulerId !== null) {
       cancelAnimationFrame(this.schedulerId);

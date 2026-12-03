@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Fraction from 'fraction.js';
 import { midiManager, MIDIManager, MIDIPlayback, PlaybackState } from '@/engine';
 import { PatternFlow } from '@/components/PatternFlow';
@@ -22,11 +22,11 @@ function App() {
   const [timelinePlayback] = useState(() => new MIDIPlayback(midiManager));
   const [patternflowPlaybackState, setPatternflowPlaybackState] = useState<PlaybackState>(PlaybackState.STOPPED);
   const [timelinePlaybackState, setTimelinePlaybackState] = useState<PlaybackState>(PlaybackState.STOPPED);
-  const [timelinePlaybackPosition, setTimelinePlaybackPosition] = useState<Fraction>(new Fraction(0));
+  const [timelinePlaybackPosition, setTimelinePlaybackPosition] = useState<Fraction | null>(null);
+  const timelinePlaybackConfig = useRef<PlaybackConfig | null>(null);
   const [activeView, setActiveView] = useState<'patternflow' | 'settings' | 'pattern-editor'>('patternflow');
   
   const { nodes, edges, addNode, selectedNodeId, selectNode } = usePatternFlowStore();
-  const { playbackStartTime } = useTimelineStore();
   const { getTempoMicroseconds, ppq } = useSettingsStore();
 
   useEffect(() => {
@@ -73,24 +73,25 @@ function App() {
     return () => window.removeEventListener('patternflow:select-node', handleSelectNode as EventListener);
   }, [selectNode]);
 
-  // Track playback position for Timeline cursor
+  // Keep the cursor on the same time axis as the scheduled MIDI events.
   useEffect(() => {
-    if (timelinePlaybackState !== PlaybackState.PLAYING) {
-      setTimelinePlaybackPosition(new Fraction(0));
+    const config = timelinePlaybackConfig.current;
+    if (timelinePlaybackState === PlaybackState.STOPPED || !config) {
+      setTimelinePlaybackPosition(null);
       return;
     }
 
-    const interval = setInterval(() => {
-      const currentMs = timelinePlayback.getCurrentTime();
-      const tempo = getTempoMicroseconds();
-      const quarterNotes = (currentMs * 1000) / tempo;
-      const wholeNotes = quarterNotes / 4;
-      const absoluteTime = new Fraction(wholeNotes).add(playbackStartTime);
-      setTimelinePlaybackPosition(absoluteTime);
-    }, 16); // ~60fps
+    const updatePosition = () => {
+      const elapsed = timelinePlayback.msToFraction(timelinePlayback.getCurrentTime(), config);
+      setTimelinePlaybackPosition(config.startTime.add(elapsed));
+    };
 
+    updatePosition();
+    if (timelinePlaybackState === PlaybackState.PAUSED) return;
+
+    const interval = setInterval(updatePosition, 16);
     return () => clearInterval(interval);
-  }, [timelinePlaybackState, timelinePlayback, playbackStartTime]);
+  }, [timelinePlaybackState, timelinePlayback]);
 
   // Handle keyboard shortcuts
   useEffect(() => {
@@ -206,6 +207,9 @@ function App() {
     );
     // Set start time from timeline store
     config.startTime = freshState.playbackStartTime;
+    if (timelinePlaybackState === PlaybackState.STOPPED) {
+      timelinePlaybackConfig.current = config;
+    }
     timelinePlayback.play(timeline, config);
     setTimelinePlaybackState(PlaybackState.PLAYING);
   };
@@ -217,6 +221,7 @@ function App() {
 
   const handleTimelineStop = () => {
     timelinePlayback.stop();
+    timelinePlaybackConfig.current = null;
     setTimelinePlaybackState(PlaybackState.STOPPED);
   };
 
@@ -338,7 +343,7 @@ function App() {
             <div className="relative h-full">
               {/* Lower Pane: Timeline (always visible) */}
               <Timeline 
-                playbackPosition={timelinePlaybackState === PlaybackState.PLAYING ? timelinePlaybackPosition : null}
+                playbackPosition={timelinePlaybackPosition}
                 playbackState={timelinePlaybackState}
                 onPlay={handleTimelinePlay}
                 onPause={handleTimelinePause}
