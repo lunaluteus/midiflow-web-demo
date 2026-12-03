@@ -4,6 +4,7 @@
 import { useState, useEffect } from 'react';
 import Fraction from 'fraction.js';
 import { usePatternFlowStore } from '@/store/patternFlowStore';
+import { focusEditorOnMouseDown, getEditorShortcut } from '@/utils/editorShortcuts';
 import { PianoRoll } from './pianoroll/PianoRoll';
 import { calculatePatternBounds } from '@/engine/pattern';
 import type { PatternNodeData } from '@/types/patternflow';
@@ -216,50 +217,34 @@ export function PatternEditor() {
     setSelectedNoteIndices(newSelected);
   };
 
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-        return;
-      }
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const shortcut = getEditorShortcut(event);
+    if (!shortcut) return;
+    event.stopPropagation();
 
-      // Delete
-      if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (selectedNoteIndices.length > 0) {
-          handleDeleteNotes(selectedNoteIndices);
-          setSelectedNoteIndices([]);
-        }
-      }
-
-      // Copy (Ctrl/Cmd + C)
-      if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
-        if (selectedNoteIndices.length > 0) {
-          e.preventDefault();
-          copySelection();
-        }
-      }
-
-      // Paste (Ctrl/Cmd + V)
-      if ((e.ctrlKey || e.metaKey) && e.key === 'v') {
-        e.preventDefault();
-        pasteSelection();
-      }
-
-      // Duplicate (Ctrl/Cmd + D)
-      if ((e.ctrlKey || e.metaKey) && e.key === 'd') {
-        if (selectedNoteIndices.length > 0) {
-          e.preventDefault();
-          duplicateSelection();
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedNoteIndices, selectedNodeId, patternData, clipboardNotes]);
+    if (shortcut === 'delete' && selectedNoteIndices.length > 0) {
+      event.preventDefault();
+      handleDeleteNotes(selectedNoteIndices);
+      setSelectedNoteIndices([]);
+    } else if (shortcut === 'copy' && selectedNoteIndices.length > 0) {
+      event.preventDefault();
+      copySelection();
+    } else if (shortcut === 'paste') {
+      event.preventDefault();
+      pasteSelection();
+    } else if (shortcut === 'duplicate' && selectedNoteIndices.length > 0) {
+      event.preventDefault();
+      duplicateSelection();
+    }
+  };
 
   return (
-    <div className="flex flex-col h-full bg-gray-900">
+    <div
+      className="flex flex-col h-full bg-gray-900"
+      tabIndex={0}
+      onMouseDownCapture={focusEditorOnMouseDown}
+      onKeyDown={handleKeyDown}
+    >
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-2 bg-gray-800 border-b border-gray-700">
         <div className="flex items-center gap-3">

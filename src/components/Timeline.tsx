@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState } from 'react';
 import Fraction from 'fraction.js';
 import { useTimelineStore } from '@/store/timelineStore';
+import { focusEditorOnMouseDown, getEditorShortcut } from '@/utils/editorShortcuts';
 import { usePatternFlowStore } from '@/store/patternFlowStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { graphEvaluator } from '@/engine/graphEvaluator';
@@ -319,41 +320,26 @@ export function Timeline({ playbackPosition, playbackState, onPlay, onPause, onS
     drag.endDrag();
   };
   
-  // Handle keyboard shortcuts
-  const handleKeyDown = (e: KeyboardEvent) => {
-    // Delete
-    if (e.key === 'Delete' || e.key === 'Backspace') {
-      if (selectedItemIds.length > 0) {
-        selectedItemIds.forEach(id => removeItem(id));
-        clearSelection();
-      }
-    }
-    
-    // Copy (Ctrl+C or Cmd+C)
-    if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
-      if (selectedItemIds.length > 0) {
-        e.preventDefault();
-        copySelection();
-      }
-    }
-    
-    // Paste (Ctrl+V or Cmd+V)
-    if ((e.ctrlKey || e.metaKey) && e.key === 'v') {
-      e.preventDefault();
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const shortcut = getEditorShortcut(event);
+    if (!shortcut) return;
+    event.stopPropagation();
+
+    if (shortcut === 'delete' && selectedItemIds.length > 0) {
+      event.preventDefault();
+      selectedItemIds.forEach(id => removeItem(id));
+      clearSelection();
+    } else if (shortcut === 'copy' && selectedItemIds.length > 0) {
+      event.preventDefault();
+      copySelection();
+    } else if (shortcut === 'paste') {
+      event.preventDefault();
       pasteSelection();
-    }
-    
-    // Duplicate (Ctrl+D or Cmd+D)
-    if ((e.ctrlKey || e.metaKey) && e.key === 'd') {
-      e.preventDefault();
+    } else if (shortcut === 'duplicate' && selectedItemIds.length > 0) {
+      event.preventDefault();
       duplicateSelection();
     }
   };
-  
-  useEffect(() => {
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedItemIds]);
   
   // Get selected pattern info for palette
   const selectedPattern = selectedNodeId ? graphEvaluator.evaluate({ nodes, edges }, selectedNodeId) : null;
@@ -440,7 +426,12 @@ export function Timeline({ playbackPosition, playbackState, onPlay, onPause, onS
   
   // Render program changes
   return (
-    <div className="flex flex-col h-full bg-gray-900 border-t border-gray-700">
+    <div
+      className="flex flex-col h-full bg-gray-900 border-t border-gray-700"
+      tabIndex={0}
+      onMouseDownCapture={focusEditorOnMouseDown}
+      onKeyDown={handleKeyDown}
+    >
       {/* Combined Header & Toolbar */}
       <div className="px-3 py-1.5 bg-gray-800 border-b border-gray-700">
         <div className="flex items-center gap-3">
