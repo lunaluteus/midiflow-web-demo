@@ -85,8 +85,11 @@ export function exportMIDI(
   timeline: Timeline,
   config: PlaybackConfig
 ): Blob {
-  const { tempo } = config;
-  const ppq = 480; // Standard MIDI ticks per quarter note
+  const { tempo, ppq: configuredPPQ } = config;
+  // Keep the default for saved projects with a missing or invalid resolution.
+  const ppq = Number.isInteger(configuredPPQ) && configuredPPQ > 0 && configuredPPQ <= 0x7fff
+    ? configuredPPQ
+    : 480;
 
   // Single track with tempo event
   const track: AnyEvent[] = [];
