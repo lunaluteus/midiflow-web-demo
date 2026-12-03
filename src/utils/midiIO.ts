@@ -129,11 +129,7 @@ export function exportMIDI(
           continue;
         }
         
-        // Skip notes beyond pattern duration if specified
-        if (pattern.duration && noteTime.compare(pattern.duration) >= 0) {
-          continue;
-        }
-        
+        // Pattern duration defines the arrangement length. Export the notes as played.
         // Convert whole notes to ticks
         const tick = Math.round(absoluteTime.valueOf() * 4 * ppq);
         const durationTicks = Math.round(note.duration.valueOf() * 4 * ppq);
